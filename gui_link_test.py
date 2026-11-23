@@ -11,7 +11,7 @@ Sequence: wait for heartbeat -> HOLD -> arm -> MANUAL -> throttle pulse
 
 Install:  pip install pymavlink
 Run:      python gui_link_test.py --no-pulse                (arm/mode only, nothing spins)
-          python gui_link_test.py --throttle 60 --secs 2    (60% throttle for 2 s)
+          python gui_link_test.py --throttle 20 --secs 2    (20% throttle for 2 s)
           python gui_link_test.py --pwm 1800 --secs 2       (raw channel-3 input, advanced)
 
 --throttle is a percentage of forward throttle. The script reads RC3_TRIM
@@ -45,9 +45,8 @@ ACK_RESULTS = {0: "ACCEPTED", 1: "TEMP_REJECTED", 2: "DENIED", 3: "UNSUPPORTED",
 
 
 class Link:
-    def __init__(self, port, log_path):
-        self.m = mavutil.mavlink_connection(f"udpin:0.0.0.0:{port}",
-                                            source_system=255, source_component=190)
+    def __init__(self, conn, log_path):
+        self.m = mavutil.mavlink_connection(conn, source_system=255, source_component=190)
         self.running = True
         self.log_f = open(log_path, "w", newline="")
         self.log = csv.writer(self.log_f)
@@ -143,8 +142,11 @@ class Link:
 def main():
     ap = argparse.ArgumentParser(description="Oystare GUI-side control link test")
     ap.add_argument("--port", type=int, default=14550, help="UDP port the gateway sends to")
-    ap.add_argument("--throttle", type=float, default=60,
-                    help="forward throttle for the pulse, in percent (default 60)")
+    ap.add_argument("--conn", default=None,
+                    help="full pymavlink connection string, e.g. tcp:127.0.0.1:5762 "
+                         "(overrides --port)")
+    ap.add_argument("--throttle", type=float, default=20,
+                    help="forward throttle for the pulse, in percent (default 20)")
     ap.add_argument("--pwm", type=int, default=None,
                     help="advanced: raw channel-3 input instead of --throttle")
     ap.add_argument("--secs", type=float, default=2.0, help="pulse length in seconds")
@@ -154,8 +156,9 @@ def main():
         ap.error("--throttle must be between 1 and 100")
 
     log_path = f"gui_link_test_{datetime.now():%Y%m%d_%H%M%S}.csv"
-    link = Link(args.port, log_path)
-    print(f"Listening on UDP {args.port} for the Pixhawk via the gateway...")
+    conn = args.conn or f"udpin:0.0.0.0:{args.port}"
+    link = Link(conn, log_path)
+    print(f"Connecting with {conn} to the Pixhawk via the gateway...")
     hb = link.m.wait_heartbeat(timeout=15)
     if hb is None:
         print("No heartbeat in 15 s. Check: same Wi-Fi, gateway pointed at this laptop's IP "

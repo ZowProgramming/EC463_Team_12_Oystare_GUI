@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSpinBox,
+    QLineEdit,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -49,7 +50,7 @@ from PySide6.QtWidgets import (
 from map_canvas import MapCanvas, ImageViewer, frame_details
 
 # MQTT config
-BROKER = "10.210.31.227"
+BROKER = "192.168.8.225"
 PORT = 1883
 USERNAME = "rov"
 PASSWORD = "owenisgreat"
@@ -102,9 +103,11 @@ class ControlPanel(QWidget):
         super().__init__(parent)
         self.script_path = Path(script_path)
 
+        self.conn = QLineEdit("tcp:127.0.0.1:5760")
+        self.conn.setPlaceholderText("blank = default UDP 14550")
         self.throttle = QDoubleSpinBox()
         self.throttle.setRange(1, 100)
-        self.throttle.setValue(60)
+        self.throttle.setValue(10)
         self.throttle.setSuffix(" %")
 
         self.pwm = QSpinBox()
@@ -124,6 +127,7 @@ class ControlPanel(QWidget):
         self.stop_btn.setEnabled(False)
 
         form = QFormLayout(self)
+        form.addRow("Connection", self.conn)
         form.addRow("Throttle", self.throttle)
         form.addRow("PWM (advanced)", self.pwm)
         form.addRow("Seconds", self.secs)
@@ -143,6 +147,9 @@ class ControlPanel(QWidget):
 
     def build_args(self):
         args = ["-u", str(self.script_path)]  # -u = unbuffered, so output streams live
+        conn = self.conn.text().strip()
+        if conn:
+            args += ["--conn", conn]
         if self.pwm.value() > 0:
             args += ["--pwm", str(self.pwm.value())]
         else:
